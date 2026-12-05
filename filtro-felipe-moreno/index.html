@@ -163,14 +163,19 @@ let C3=null;
   const gemMat=new THREE.MeshPhysicalMaterial({color:0x1fa36b,metalness:0,roughness:.04,clearcoat:1,clearcoatRoughness:0,envMapIntensity:3,emissive:0x1fa36b,emissiveIntensity:.25,flatShading:true});
   g.scene.traverse(o=>{if(o.isMesh&&o.material&&o.material.name==='Gem')o.material=gemMat;if(o.isMesh&&o.material&&o.material.envMapIntensity!==undefined&&o.material!==gemMat)o.material.envMapIntensity=1.6});
   const pivot=new THREE.Group();pivot.add(g.scene);pivot.rotation.order='ZYX';scene.add(pivot);
+  g.scene.traverse(o=>{if(o.isMesh)o.renderOrder=1});
+  const occ=new THREE.Mesh(new THREE.SphereGeometry(1,40,28),new THREE.MeshBasicMaterial({colorWrite:false}));
+  occ.scale.set(.97,1.15,.97);occ.position.set(0,-.55,0);occ.renderOrder=-1;pivot.add(occ);
   let sw=0,sh=0,sd=0;
   C3={draw(f,h,t){
     if(sw!==W||sh!==H||sd!==DPR){r.setPixelRatio(DPR);r.setSize(W,H,false);sw=W;sh=H;sd=DPR;cam.right=W;cam.bottom=-H;cam.updateProjectionMatrix()}
     gemMat.color.set(h.c);gemMat.emissive.set(h.c);
     const drop=Math.max(0,1-t/.6),spin=Math.max(0,1-t/1.1)*Math.PI*2;
-    const s=f.fw*.5;pivot.scale.setScalar(s);
-    pivot.position.set(f.tx,-(f.ty+f.fw*.02)+drop*drop*H*.5,0);
-    pivot.rotation.set(.32,(f.yaw||0)+spin+Math.sin(t*1.5)*.06*(1-drop),-f.ang);
+    const s=f.fw*.52;pivot.scale.setScalar(s);
+    // la base de la corona apoya justo encima de la frente (punto 10 de la cara), ligeramente hacia atrás
+    const pd=(f.pitch!=null&&base!=null)?Math.max(-.25,Math.min(.25,(f.pitch-base)*2.2)):0;
+    pivot.position.set(f.tx+Math.sin(f.ang)*f.fw*.06,-(f.ty-f.fw*.01*Math.cos(f.ang))+drop*drop*H*.5,0);
+    pivot.rotation.set(.16+pd,(f.yaw||0)+spin+Math.sin(t*1.5)*.03*(1-drop),-f.ang);
     r.render(scene,cam);ctx.drawImage(r.domElement,0,0,W,H);
   }};
 }catch(e){console.warn('Corona 3D no disponible, uso la 2D',e)}})();
@@ -179,7 +184,7 @@ const CRYSTAL={"rub": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA
 const CRY={};for(const k in CRYSTAL){const i=new Image();i.src=CRYSTAL[k];CRY[k]=i}
 const $=id=>document.getElementById(id);
 const cv=$('c'),ctx=cv.getContext('2d'),v=$('v');
-let base=null,hold=[0,0,0,0],needNeutral=true,second=null,resT=0,DPR=1,W,H,landmarker=null,camOK=false,state='intro',qi=0,score={},flash=null,thinkT=0,winner=null,last=performance.now(),rects=[],lock=0;
+let sface=null,base=null,hold=[0,0,0,0],needNeutral=true,second=null,resT=0,DPR=1,W,H,landmarker=null,camOK=false,state='intro',qi=0,score={},flash=null,thinkT=0,winner=null,last=performance.now(),rects=[],lock=0;
 let face=null;
 function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
 addEventListener('resize',resize);resize();
@@ -287,6 +292,8 @@ function track(now){
   const pitch=(L[1].y-L[10].y)/(L[152].y-L[10].y);
   face={tx:t.x,ty:t.y,fw,ang:Math.atan2(b.y-a.y,b.x-a.x),ey:(a.y+b.y)/2,cy:ch.y,pitch,yaw:Math.max(-.8,Math.min(.8,(no.x-(l.x+rr.x)/2)/(fw/2)*.9))};
   if(base===null)base=pitch;
+  if(sface){const k=.45;for(const p of ['tx','ty','fw','ang','ey','cy','yaw'])face[p]=sface[p]+(face[p]-sface[p])*k}
+  sface={...face};
 }
 // gesto de cabeza: 0 izquierda, 1 derecha, 2 arriba, 3 abajo, -1 neutra
 function readGesture(f){
@@ -514,7 +521,10 @@ function frame(now){
     // halo de luz detrás de la corona para que destaque
     const hg=ctx.createRadialGradient(cx,f.ty-f.fw*.2,0,cx,f.ty-f.fw*.2,f.fw*.9);hg.addColorStop(0,'#ffffff55');hg.addColorStop(1,'#ffffff00');ctx.fillStyle=hg;ctx.fillRect(0,0,W,H);
     drawLogo(W/2,12+22,38);
-    const h=HOUSES[winner];resT+=dt;if(C3)C3.draw(f,h,resT);else crown(f,h,resT);
+    const h=HOUSES[winner];resT+=dt;
+    if(face&&resT>.55){ctx.save();ctx.translate(f.tx,f.ty+f.fw*.03);ctx.rotate(f.ang);ctx.globalAlpha=Math.min(1,(resT-.55)*3)*.45;
+      const sg=ctx.createRadialGradient(0,0,0,0,0,f.fw*.5);sg.addColorStop(0,'#000000aa');sg.addColorStop(1,'#00000000');ctx.scale(1,.22);ctx.fillStyle=sg;ctx.beginPath();ctx.arc(0,0,f.fw*.5,0,7);ctx.fill();ctx.restore()}
+    if(C3)C3.draw(f,h,resT);else crown(f,h,resT);
     const b=banner('¡'+h.n.toUpperCase()+'!',f.tx,f.ty-f.fw*.8,'gem:'+h.c,Math.max(24,Math.min(38,W/12)),h.ink);
     ctx.font='800 15px Inter,sans-serif';ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText('Tu casa es:',f.tx,b.top-6);
   }
