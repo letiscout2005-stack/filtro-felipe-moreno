@@ -49,6 +49,26 @@ video{display:none}
 .tip{pointer-events:none;position:fixed;top:max(8px,env(safe-area-inset-top));right:10px;font-size:12px;background:#0008;padding:5px 9px;border-radius:8px;z-index:4}
 .desc{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);transition:transform .7s cubic-bezier(.2,.8,.2,1),background .4s,box-shadow .4s;touch-action:none;width:min(92vw,460px);background:#4a0816e6;border-radius:16px;padding:14px 18px;font-size:15px;z-index:4;text-align:center}
 .desc.hide{display:none}
+.instr{position:fixed;inset:0;z-index:5;display:grid;place-items:center;align-content:center;gap:22px;padding:24px;background:radial-gradient(circle at 50% 40%,#5a0f2299,#2a050fe6 75%);text-align:center}
+.instr.hide{display:none}
+.instrBox{max-width:420px;padding:26px 22px;border-radius:26px;background:#ffffff1a;border:1px solid #ffffff55;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 20px 50px #0007,inset 0 1px 0 #ffffffaa}
+.instrBox h2{font:clamp(24px,6vw,32px)/1.1 "Archivo Black",sans-serif;margin:10px 0 10px}
+.instrBox p{margin:0;font-size:16px;opacity:.95}
+.instrBox.in{animation:aparece .6s cubic-bezier(.2,.8,.2,1)}
+@keyframes aparece{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}
+.dots{display:flex;gap:8px;justify-content:center;margin-top:16px}.dots i{width:8px;height:8px;border-radius:50%;background:#ffffff55}.dots i.on{background:#fff;width:22px;border-radius:8px}
+.instrBtns{display:flex;flex-direction:column;gap:10px;align-items:center}
+#instrSkip{background:transparent;color:#ffffffcc;font-weight:600;font-size:14px;min-height:40px;padding:8px 14px;text-decoration:underline}
+.anim svg{display:block;margin:0 auto}
+.anim.tilt svg{animation:tilt 2.4s ease-in-out infinite}.anim.nod svg{animation:nod 2.4s ease-in-out infinite}.anim.gem svg,.anim.crown svg{animation:flota 2.6s ease-in-out infinite}
+@keyframes tilt{0%,100%{transform:rotate(0)}25%{transform:rotate(-22deg)}75%{transform:rotate(22deg)}}
+@keyframes nod{0%,100%{transform:translateY(0)}25%{transform:translateY(-14px) scaleY(.94)}75%{transform:translateY(14px) scaleY(.94)}}
+@keyframes flota{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.fillcard{position:relative;width:96px;height:120px;margin:0 auto;border-radius:14px;background:#ffffffee;overflow:hidden;border:3px solid #fff;box-shadow:0 0 18px #fff8}
+.fillcard b{position:absolute;left:0;right:0;bottom:0;background:#c8102e;animation:llena 2s ease-in-out infinite}
+.fillcard span{position:absolute;inset:auto 0 10px;color:#3d0814;font-weight:800;mix-blend-mode:normal}
+@keyframes llena{0%{height:0}80%,100%{height:100%}}
+.count{font:110px/1 "Archivo Black",sans-serif;text-shadow:0 0 40px #fff8}
 .desc .body{transition:opacity .4s}
 .desc.down{transform:translate(-50%,calc(100% - 44px));background:transparent!important;box-shadow:none!important;border-top-color:transparent!important}
 .desc.down .body{opacity:0;pointer-events:none}
@@ -88,6 +108,10 @@ video{display:none}
     <button class="btn glassbtn" id="start" type="button">Activar cámara y empezar</button>
     <p class="small">Sin cámara también funciona.</p>
   </div>
+</div>
+<div class="instr hide" id="instr">
+  <div class="instrBox in" id="instrBox"></div>
+  <div class="instrBtns"><button class="btn glassbtn" id="instrNext" type="button">Siguiente</button><button class="btn" id="instrSkip" type="button">Saltar instrucciones</button></div>
 </div>
 <div class="tip" id="tip">Cargando detector…</div>
 <div class="desc hide" id="desc"></div>
@@ -155,7 +179,7 @@ const CRYSTAL={"rub": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA
 const CRY={};for(const k in CRYSTAL){const i=new Image();i.src=CRYSTAL[k];CRY[k]=i}
 const $=id=>document.getElementById(id);
 const cv=$('c'),ctx=cv.getContext('2d'),v=$('v');
-let second=null,resT=0,DPR=1,W,H,landmarker=null,camOK=false,state='intro',qi=0,score={},flash=null,thinkT=0,winner=null,last=performance.now(),rects=[],lock=0;
+let base=null,hold=[0,0,0,0],needNeutral=true,second=null,resT=0,DPR=1,W,H,landmarker=null,camOK=false,state='intro',qi=0,score={},flash=null,thinkT=0,winner=null,last=performance.now(),rects=[],lock=0;
 let face=null;
 function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
 addEventListener('resize',resize);resize();
@@ -172,7 +196,8 @@ loadDetector();
 
 // Pegad aquí la URL de la aplicación web de Apps Script (termina en /exec)
 const SHEET_URL='https://script.google.com/macros/s/AKfycbzod43TYuHmpAq7yRkXNO7onKa61b8CyMHgAIvpx01gxc4p27smaApsHbrFmP8ZhsKS/exec';
-const START_PTS=11; // puntos iniciales por casa: una por pregunta
+const START_PTS=11;
+const HOLD=.8; // segundos manteniendo el gesto para elegir // puntos iniciales por casa: una por pregunta
 let persona={nombre:'',curso:''},resp=[],camTried=false;
 $('go').onclick=()=>{$('intro').classList.add('hide');$('datos').classList.remove('hide');$('nom').focus()};
 const goQuiz=()=>{
@@ -181,9 +206,37 @@ const goQuiz=()=>{
   if(!c){$('err').textContent='Elige qué grado cursas.';$('curso').focus();return}
   $('err').textContent='';persona={nombre:n,curso:c};
   $('datos').classList.add('hide');
-  begin();
-  if(!camTried){camTried=true;startCam()} // la cámara arranca en paralelo: la encuesta no espera al permiso
+  if(!camTried){camTried=true;startCam()} // la cámara arranca ya: durante las instrucciones te ves y se calibra la cabeza
+  showInstr();
 };
+// ---------- instrucciones antes de la encuesta (crean expectación y enseñan los gestos)
+const STEPS=[
+  {t:n=>'¡Hola, '+n+'!',p:'Las cuatro piedras preciosas de Felipe Moreno llevan tiempo esperando. Hoy una de ellas te va a elegir.',a:'gem'},
+  {t:()=>'Responde con la cabeza',p:'Inclina la cabeza a la izquierda o a la derecha para elegir las opciones de los lados.',a:'tilt'},
+  {t:()=>'Arriba y abajo',p:'Mira hacia arriba o hacia abajo para elegir la opción de arriba o la de abajo.',a:'nod'},
+  {t:()=>'Mantén el gesto',p:'Quédate así un segundo, hasta que la tarjeta se llene de rojo. Si lo prefieres, también puedes tocarla.',a:'fill'},
+  {t:()=>'Once preguntas. Una corona.',p:'Responde sin pensarlo demasiado. Al final, la corona revelará tu piedra.',a:'crown'}];
+let stepI=0,stepT=null;
+function showInstr(){state='instr';stepI=0;$('instr').classList.remove('hide');renderStep()}
+function renderStep(){
+  clearTimeout(stepT);const st=STEPS[stepI],n=esc(persona.nombre.split(' ')[0]);
+  $('instrBox').innerHTML='<div class="anim '+st.a+'">'+ANIM[st.a]+'</div><h2>'+st.t(n)+'</h2><p>'+st.p+'</p><div class="dots">'+STEPS.map((_,i)=>'<i class="'+(i===stepI?'on':'')+'"></i>').join('')+'</div>';
+  $('instrBox').classList.remove('in');void $('instrBox').offsetWidth;$('instrBox').classList.add('in');
+  $('instrNext').textContent=stepI<STEPS.length-1?'Siguiente':'¡Empezar!';
+  stepT=setTimeout(nextStep,5000);
+}
+function nextStep(){if(stepI<STEPS.length-1){stepI++;renderStep()}else countdown()}
+function countdown(){
+  clearTimeout(stepT);let c=3;$('instrNext').style.display='none';$('instrSkip').style.display='none';
+  const tick=()=>{if(c===0){$('instr').classList.add('hide');$('instrNext').style.display='';$('instrSkip').style.display='';begin();return}
+    $('instrBox').innerHTML='<div class="count">'+c+'</div><p>Pon la cabeza recta y mira a la pantalla</p>';$('instrBox').classList.remove('in');void $('instrBox').offsetWidth;$('instrBox').classList.add('in');c--;setTimeout(tick,1000)};
+  tick();
+}
+$('instrNext').onclick=nextStep;$('instrSkip').onclick=countdown;
+const HEAD='<svg viewBox="0 0 120 120" width="120" height="120" aria-hidden="true"><circle cx="60" cy="60" r="34" fill="#ffffff26" stroke="#fff" stroke-width="3"/><circle cx="48" cy="54" r="4" fill="#fff"/><circle cx="72" cy="54" r="4" fill="#fff"/><path d="M47 72 Q60 82 73 72" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/></svg>';
+const ANIM={gem:'<svg viewBox="0 0 120 120" width="120" height="120" aria-hidden="true"><polygon points="60,14 96,44 60,106 24,44" fill="#d7263d"/><polygon points="60,14 96,44 60,50 24,44" fill="#ffffff55"/><polygon points="60,50 96,44 60,106" fill="#0003"/></svg>',
+  tilt:HEAD,nod:HEAD,crown:'<svg viewBox="0 0 120 120" width="120" height="120" aria-hidden="true"><path d="M18 88 L24 40 L44 62 L60 30 L76 62 L96 40 L102 88 Z" fill="#f5c430" stroke="#fff6" stroke-width="2"/><rect x="18" y="86" width="84" height="12" rx="3" fill="#d9a521"/><circle cx="60" cy="74" r="8" fill="#1fa36b"/></svg>',
+  fill:'<div class="fillcard"><b></b><span>Volar</span></div>'};
 $('start').onclick=goQuiz;
 $('nom').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('curso').focus()}});
 async function startCam(){
@@ -196,7 +249,7 @@ async function startCam(){
     $('tip').style.cssText+='left:10px;right:10px;top:auto;bottom:12px;text-align:center;font-size:14px;background:#000c;padding:10px';}
   setTimeout(()=>$('tip').style.display='none',camOK?3000:7000);
 }
-function begin(){qi=0;score={rub:0,top:0,esm:0,zaf:0};resp=[];winner=null;second=null;state='quiz';lock=0;
+function begin(){hold=[0,0,0,0];needNeutral=true;qi=0;score={rub:0,top:0,esm:0,zaf:0};resp=[];winner=null;second=null;state='quiz';lock=0;
   $('bar2').classList.add('hide');$('desc').classList.add('hide');}
 function choose(i){
   if(state!=='quiz'||lock>0)return;
@@ -220,7 +273,7 @@ function sendResult(){
 }
 cv.addEventListener('pointerdown',e=>{const r=rects.find(r=>e.clientX>=r.x&&e.clientX<=r.x+r.w&&e.clientY>=r.y&&e.clientY<=r.y+r.h);if(r)choose(r.i)});
 addEventListener('keydown',e=>{if(/^[1-4]$/.test(e.key))choose(+e.key-1)});
-$('again').onclick=()=>{clearTimeout(window.__cardT);$('desc').classList.remove('down');$('desc').style.background='';$('desc').classList.add('hide');$('bar2').classList.add('hide');state='intro';$('nom').value='';$('curso').value='';$('datos').classList.remove('hide');$('nom').focus()};
+$('again').onclick=()=>{base=null;clearTimeout(window.__cardT);$('desc').classList.remove('down');$('desc').style.background='';$('desc').classList.add('hide');$('bar2').classList.add('hide');state='intro';$('nom').value='';$('curso').value='';$('datos').classList.remove('hide');$('nom').focus()};
 $('photo').onclick=()=>{const a=document.createElement('a');a.href=cv.toDataURL('image/png');a.download='mi-casa-felipe-moreno.png';a.click();};
 
 function track(now){
@@ -230,7 +283,20 @@ function track(now){
   const P=i=>({x:W-(L[i].x*vw*s+ox),y:L[i].y*vh*s+oy});
   const a=P(263),b=P(33),t=P(10),l=P(234),rr=P(454),ch=P(152);
   const fw=Math.hypot(l.x-rr.x,l.y-rr.y),no=P(1);
-  face={tx:t.x,ty:t.y,fw,ang:Math.atan2(b.y-a.y,b.x-a.x),ey:(a.y+b.y)/2,cy:ch.y,yaw:Math.max(-.8,Math.min(.8,(no.x-(l.x+rr.x)/2)/(fw/2)*.9))};
+  // cabeceo: posición de la nariz entre frente y barbilla (baja al mirar abajo, sube al mirar arriba)
+  const pitch=(L[1].y-L[10].y)/(L[152].y-L[10].y);
+  face={tx:t.x,ty:t.y,fw,ang:Math.atan2(b.y-a.y,b.x-a.x),ey:(a.y+b.y)/2,cy:ch.y,pitch,yaw:Math.max(-.8,Math.min(.8,(no.x-(l.x+rr.x)/2)/(fw/2)*.9))};
+  if(base===null)base=pitch;
+}
+// gesto de cabeza: 0 izquierda, 1 derecha, 2 arriba, 3 abajo, -1 neutra
+function readGesture(f){
+  const dev=f.pitch-base;
+  if(Math.abs(f.ang)<.1&&Math.abs(dev)<.05)base+=dev*.03; // se recalibra despacio con la cabeza recta
+  if(f.ang<-.22)return 0;
+  if(f.ang>.22)return 1;
+  if(dev<-.06)return 2;
+  if(dev>.07)return 3;
+  return -1;
 }
 function drawVideo(){
   if(camOK&&v.readyState>=2){const vw=v.videoWidth,vh=v.videoHeight,s=Math.max(W/vw,H/vh);
@@ -373,7 +439,7 @@ function banner(text,x,y,bg,size,ink,top){
   ctx.fillStyle=ink||'#fff';ctx.textAlign='center';ctx.textBaseline='top';
   lines.forEach((l,i)=>ctx.fillText(l,bx+bw/2,by+11+i*size*1.15));ctx.restore();return {top:by,bottom:by+bh};
 }
-function pill(text,x,y,w,h,i,active){
+function pill(text,x,y,w,h,i,active,prog=0,arw=''){
   const im=PIC[text];
   ctx.save();ctx.shadowColor='#000000b3';ctx.shadowBlur=22;ctx.shadowOffsetY=10;ctx.beginPath();ctx.roundRect(x,y,w,h,16);
   ctx.fillStyle=active?'#c8102e':'#ffffffee';ctx.fill();ctx.restore();
@@ -392,6 +458,12 @@ function pill(text,x,y,w,h,i,active){
     ctx.fillStyle=active?'#fff':'#0b1f4b';ctx.textAlign='center';ctx.textBaseline='middle';
     const lh=19,y0=y+h/2-(lines.length-1)*lh/2;lines.forEach((l,k)=>ctx.fillText(l,x+w/2,y0+k*lh));
   }
+  if(prog>0){ // la tarjeta se llena desde abajo y el borde brilla mientras mantienes el gesto
+    ctx.save();ctx.beginPath();ctx.roundRect(x,y,w,h,16);ctx.clip();ctx.fillStyle='#c8102e8c';ctx.fillRect(x,y+h*(1-prog),w,h*prog);ctx.restore();
+    ctx.save();ctx.beginPath();ctx.roundRect(x+1,y+1,w-2,h-2,16);ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.shadowColor='#ffffff';ctx.shadowBlur=18*prog;ctx.globalAlpha=.4+.6*prog;ctx.stroke();ctx.restore();
+  }
+  if(arw){ctx.save();ctx.font='800 11px Inter,sans-serif';const tw=ctx.measureText(arw).width+16;ctx.fillStyle='#000000a6';ctx.beginPath();ctx.roundRect(x+(w-tw)/2,y+6,tw,20,10);ctx.fill();
+    ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(arw.toUpperCase(),x+w/2,y+16);ctx.restore();}
   rects.push({x,y,w,h,i});
 }
 function frame(now){
@@ -400,6 +472,12 @@ function frame(now){
   const logoTop=!(state==='quiz'&&!face);let topY=12;
   if(logoTop)topY+=drawLogo(W/2,12+22,38)+12;
   rects=[];if(lock>0)lock-=dt;
+  if(state==='quiz'&&face){
+    const g=readGesture(face);
+    if(needNeutral){hold=[0,0,0,0];if(g===-1)needNeutral=false}
+    else{for(let i=0;i<4;i++)hold[i]=g===i?hold[i]+dt:Math.max(0,hold[i]-dt*2.5);
+      const k=hold.findIndex(h=>h>=HOLD);if(k>=0){choose(k);hold=[0,0,0,0];needNeutral=true}}
+  }
   if(state==='quiz'){
     const b=banner(Q[qi].q,W/2,topY+(logoTop?0:22),'glass',Math.max(18,Math.min(26,W/17)),'#fff',true);
     ctx.font='600 12px Inter,sans-serif';ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='top';
@@ -410,7 +488,8 @@ function frame(now){
     const pos=[[m,midY],[W-cw-m,midY],[(W-cw)/2,b.bottom+24],[(W-cw)/2,H-ch-m-8]];
     if(!face){const cy=(pos[2][1]+ch+pos[3][1])/2,lw=Math.min((W-2*cw-4*m)*.55,80);f.fw=Math.min(ch*.8,lw/1.8);f.ty=cy-8;
       drawLogo(W/2,cy,lw);}
-    Q[qi].o.forEach((o,k)=>pill(o[0],pos[k][0],pos[k][1],cw,ch,k,flash&&flash.i===k));
+    const ARW=['← inclina','inclina →','↑ mira arriba','↓ mira abajo'];
+    Q[qi].o.forEach((o,k)=>pill(o[0],pos[k][0],pos[k][1],cw,ch,k,flash&&flash.i===k,face?Math.min(hold[k]/HOLD,1):0,face?ARW[k]:''));
   }
   if(state==='think'){
     thinkT-=dt;const keys=Object.keys(HOUSES),k=keys[Math.floor(now/180)%4];
