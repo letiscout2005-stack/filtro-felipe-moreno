@@ -217,7 +217,7 @@ const goQuiz=()=>{
 // ---------- instrucciones antes de la encuesta (crean expectación y enseñan los gestos)
 const STEPS=[
   {t:n=>'¡Hola, '+n+'!',p:'Las cuatro piedras preciosas de Felipe Moreno llevan tiempo esperando. Hoy una de ellas te va a elegir.',a:'gem'},
-  {t:()=>'Responde con la cabeza',p:'Inclina la cabeza a la izquierda o a la derecha para elegir las opciones de los lados.',a:'tilt'},
+  {t:()=>'Responde con la cabeza',p:'Gira o inclina la cabeza hacia la izquierda o la derecha para elegir las opciones de los lados.',a:'tilt'},
   {t:()=>'Arriba y abajo',p:'Mira hacia arriba o hacia abajo para elegir la opción de arriba o la de abajo.',a:'nod'},
   {t:()=>'Mantén el gesto',p:'Quédate así un segundo, hasta que la tarjeta se llene de rojo. Si lo prefieres, también puedes tocarla.',a:'fill'},
   {t:()=>'Once preguntas. Una corona.',p:'Responde sin pensarlo demasiado. Al final, la corona revelará tu piedra.',a:'crown'}];
@@ -298,9 +298,10 @@ function track(now){
 // gesto de cabeza: 0 izquierda, 1 derecha, 2 arriba, 3 abajo, -1 neutra
 function readGesture(f){
   const dev=f.pitch-base;
-  if(Math.abs(f.ang)<.1&&Math.abs(dev)<.05)base+=dev*.03; // se recalibra despacio con la cabeza recta
-  if(f.ang<-.22)return 0;
-  if(f.ang>.22)return 1;
+  if(Math.abs(f.ang)<.1&&Math.abs(f.yaw||0)<.15&&Math.abs(dev)<.05)base+=dev*.03; // se recalibra despacio con la cabeza recta
+  const yw=f.yaw||0; // girar la cabeza (no solo inclinarla) también elige el lado
+  if(f.ang<-.22||yw<-.42)return 0;
+  if(f.ang>.22||yw>.42)return 1;
   if(dev<-.06)return 2;
   if(dev>.07)return 3;
   return -1;
@@ -495,7 +496,7 @@ function frame(now){
     const pos=[[m,midY],[W-cw-m,midY],[(W-cw)/2,b.bottom+24],[(W-cw)/2,H-ch-m-8]];
     if(!face){const cy=(pos[2][1]+ch+pos[3][1])/2,lw=Math.min((W-2*cw-4*m)*.55,80);f.fw=Math.min(ch*.8,lw/1.8);f.ty=cy-8;
       drawLogo(W/2,cy,lw);}
-    const ARW=['← inclina','inclina →','↑ mira arriba','↓ mira abajo'];
+    const ARW=['← gira o inclina','gira o inclina →','↑ mira arriba','↓ mira abajo'];
     Q[qi].o.forEach((o,k)=>pill(o[0],pos[k][0],pos[k][1],cw,ch,k,flash&&flash.i===k,face?Math.min(hold[k]/HOLD,1):0,face?ARW[k]:''));
   }
   if(state==='think'){
